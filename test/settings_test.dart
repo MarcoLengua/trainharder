@@ -23,11 +23,21 @@ void main() {
       targetSeconds: 90,
       language: AppLanguage.german,
       customHints: [TrainingHint(seconds: 20, message: 'Schultern aktiv')],
+      voiceEngine: VoiceEngineType.google,
+      micSensitivity: 8,
     );
     final back = HangSettings.fromJson(s.toJson());
+    expect(back.voiceEngine, VoiceEngineType.google);
+    expect(back.micSensitivity, 8);
     expect(back.targetSeconds, 90);
     expect(back.language, AppLanguage.german);
     expect(back.customHints.single.message, 'Schultern aktiv');
+  });
+
+  test('old saved settings default to the offline engine', () {
+    final s = HangSettings.fromJson({'targetSeconds': 45});
+    expect(s.voiceEngine, VoiceEngineType.offline);
+    expect(s.micSensitivity, 5);
   });
 
   test('spoken durations', () {

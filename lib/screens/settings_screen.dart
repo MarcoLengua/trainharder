@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../controllers/hang_controller.dart';
 import '../models/settings.dart';
 import '../services/phrases.dart';
+import '../services/voice/voice_commands.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.hang});
+  const SettingsScreen({super.key, required this.hang, required this.voice});
 
   final HangController hang;
+  final VoiceCommandService voice;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -16,9 +18,23 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late HangSettings s = widget.hang.settings;
 
+  @override
+  void initState() {
+    super.initState();
+    // Words are still recognized here (mic test), but must not start a hang.
+    widget.voice.muteCommands = true;
+  }
+
+  @override
+  void dispose() {
+    widget.voice.muteCommands = false;
+    super.dispose();
+  }
+
   void _update(HangSettings next) {
     setState(() => s = next);
     widget.hang.updateSettings(next);
+    widget.voice.configure(next);
   }
 
   Future<void> _addHint() async {
@@ -132,6 +148,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: s.voiceCommands,
             onChanged: (v) => _update(s.copyWith(voiceCommands: v)),
           ),
+          if (s.voiceCommands) ...[
+            ListTile(
+              title: const Text('Recognition'),
+              subtitle: Text(s.voiceEngine == VoiceEngineType.offline
+                  ? 'Offline, always listening, adjustable sensitivity. '
+                      'Downloads a voice model once (~45 MB).'
+                  : 'Google speech. No download, but needs to be closer '
+                      'and briefly stops listening between phrases.'),
+              trailing: SegmentedButton<VoiceEngineType>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                      value: VoiceEngineType.offline, label: Text('Offline')),
+                  ButtonSegment(
+                      value: VoiceEngineType.google, label: Text('Google')),
+                ],
+                selected: {s.voiceEngine},
+                onSelectionChanged: (v) =>
+                    _update(s.copyWith(voiceEngine: v.first)),
+              ),
+            ),
+            if (s.voiceEngine == VoiceEngineType.offline)
+              ListTile(
+                title: Text('Mic sensitivity  ${s.micSensitivity}'),
+                subtitle: Slider(
+                  value: s.micSensitivity.toDouble(),
+                  min: 1,
+                  max: 10,
+                  divisions: 9,
+                  label: '${s.micSensitivity}',
+                  onChanged: (v) {
+                    setState(() => s = s.copyWith(micSensitivity: v.round()));
+                    widget.voice.previewGain(v.roundToDouble());
+                  },
+                  onChangeEnd: (v) =>
+                      _update(s.copyWith(micSensitivity: v.round())),
+                ),
+              ),
+            _MicTest(voice: widget.voice),
+          ],
           ListTile(
             title: const Text('Language'),
             subtitle: const Text('For speech recognition and announcements'),
@@ -331,6 +387,65 @@ class _HintDialogState extends State<_HintDialog> {
           child: const Text('Add'),
         ),
       ],
+    );
+  }
+}
+
+/// Live microphone check: level meter + the words the recognizer hears.
+class _MicTest extends StatelessWidget {
+  const _MicTest({required this.voice});
+
+  final VoiceCommandService voice;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: voice,
+      builder: (context, _) {
+        final db = voice.levelDb;
+        // -60 dB (silence) .. 0 dB (full scale)
+        final level = db == null ? 0.0 : ((db + 60) / 60).clamp(0.0, 1.0);
+        final good = db != null && db > -30;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (db != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: level,
+                    minHeight: 12,
+                    backgroundColor: Colors.white12,
+                    color: good ? Colors.greenAccent : Colors.white38,
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+              Text(
+                voice.status ??
+                    (voice.lastHeard.isEmpty
+                        ? 'Mic test: say “start” from where you hang.'
+                        : 'Heard: “${voice.lastHeard}”'),
+                style: const TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+              if (db != null)
+                const Text(
+                  'Speaking from your hanging spot should push the bar into green. '
+                  'If it stays grey, raise the sensitivity. If it triggers on '
+                  'noise, lower it.',
+                  style: TextStyle(color: Colors.white38, fontSize: 13),
+                ),
+              if (voice.usingFallback)
+                const Text(
+                  'Offline recognition unavailable – using Google speech.',
+                  style: TextStyle(color: Colors.amberAccent, fontSize: 13),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

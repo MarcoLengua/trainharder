@@ -6,7 +6,7 @@ import 'controllers/hang_controller.dart';
 import 'screens/home_screen.dart';
 import 'services/announcer.dart';
 import 'services/storage.dart';
-import 'services/voice_commands.dart';
+import 'services/voice/voice_commands.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

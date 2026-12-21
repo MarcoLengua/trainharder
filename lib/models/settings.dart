@@ -22,6 +22,14 @@ enum AppLanguage {
   final String label;
 }
 
+enum VoiceEngineType {
+  /// Always-on offline keyword spotting with mic gain (recommended).
+  offline,
+
+  /// Android/Google speech recognizer (needs no model download).
+  google,
+}
+
 class HangSettings {
   const HangSettings({
     this.targetSeconds = 60,
@@ -34,6 +42,8 @@ class HangSettings {
     this.language = AppLanguage.english,
     this.speechRate = 0.55,
     this.volume = 1.0,
+    this.voiceEngine = VoiceEngineType.offline,
+    this.micSensitivity = 5,
   });
 
   /// Target hang time. 0 = open-ended (count up until "stop").
@@ -58,6 +68,12 @@ class HangSettings {
   final AppLanguage language;
   final double speechRate;
   final double volume;
+  final VoiceEngineType voiceEngine;
+
+  /// 1..10 – microphone gain for the offline engine (1 = none, 10 = 10×).
+  final int micSensitivity;
+
+  double get micGain => micSensitivity.toDouble();
 
   bool get hasTarget => targetSeconds > 0;
 
@@ -89,6 +105,8 @@ class HangSettings {
     AppLanguage? language,
     double? speechRate,
     double? volume,
+    VoiceEngineType? voiceEngine,
+    int? micSensitivity,
   }) =>
       HangSettings(
         targetSeconds: targetSeconds ?? this.targetSeconds,
@@ -101,6 +119,8 @@ class HangSettings {
         language: language ?? this.language,
         speechRate: speechRate ?? this.speechRate,
         volume: volume ?? this.volume,
+        voiceEngine: voiceEngine ?? this.voiceEngine,
+        micSensitivity: micSensitivity ?? this.micSensitivity,
       );
 
   Map<String, dynamic> toJson() => {
@@ -114,6 +134,8 @@ class HangSettings {
         'language': language.name,
         'speechRate': speechRate,
         'volume': volume,
+        'voiceEngine': voiceEngine.name,
+        'micSensitivity': micSensitivity,
       };
 
   factory HangSettings.fromJson(Map<String, dynamic> j) {
@@ -136,6 +158,12 @@ class HangSettings {
       ),
       speechRate: (j['speechRate'] as num?)?.toDouble() ?? d.speechRate,
       volume: (j['volume'] as num?)?.toDouble() ?? d.volume,
+      voiceEngine: VoiceEngineType.values.firstWhere(
+        (e) => e.name == j['voiceEngine'],
+        orElse: () => d.voiceEngine,
+      ),
+      micSensitivity:
+          ((j['micSensitivity'] as num?)?.toInt() ?? d.micSensitivity).clamp(1, 10),
     );
   }
 }

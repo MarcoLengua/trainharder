@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../controllers/hang_controller.dart';
-import '../services/voice_commands.dart';
+import '../services/voice/voice_commands.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -25,13 +25,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _startVoice();
   }
 
-  Future<void> _startVoice() async {
-    await voice.init();
-    await voice.configure(
-      enabled: hang.settings.voiceCommands,
-      localeId: hang.settings.language.localeId,
-    );
-  }
+  Future<void> _startVoice() => voice.configure(hang.settings);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -51,12 +45,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openSettings() async {
     if (hang.isRunning) return;
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => SettingsScreen(hang: hang),
+      builder: (_) => SettingsScreen(hang: hang, voice: voice),
     ));
-    await voice.configure(
-      enabled: hang.settings.voiceCommands,
-      localeId: hang.settings.language.localeId,
-    );
+    await voice.configure(hang.settings);
   }
 
   Color _background() {
@@ -137,16 +128,16 @@ class _TopBar extends StatelessWidget {
       label = 'Mic permission needed';
       color = Colors.redAccent;
       icon = Icons.mic_off;
-    } else if (!voice.available) {
-      label = 'Speech not available';
-      color = Colors.redAccent;
-      icon = Icons.mic_off;
+    } else if (voice.status != null) {
+      label = voice.status!;
+      color = Colors.amberAccent;
+      icon = Icons.downloading;
     } else {
       label = voice.listening
           ? (voice.lastHeard.isEmpty ? 'Listening…' : '“${voice.lastHeard}”')
-          : 'Listening…';
+          : 'Starting mic…';
       color = voice.listening ? Colors.greenAccent : Colors.white54;
-      icon = Icons.mic;
+      icon = voice.usingFallback ? Icons.cloud_outlined : Icons.mic;
     }
     return Row(
       children: [

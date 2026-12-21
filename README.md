@@ -24,8 +24,9 @@ On first launch, allow microphone access.
 ## Notes for the Pixel
 
 - **Volume:** announcements play on the *media* volume channel, so turn the media volume up.
-- **Speech recognition** uses Google's recognizer on the phone. Android ends each listening session after a few seconds of silence, and the app restarts it automatically. On some Android versions, each restart plays a short system “ding”. If that bothers you, open Settings → Apps → Google → Notifications/Sounds, or lower the notification volume.
-- **Better offline recognition:** in Settings → System → Languages → Speech, download the offline speech language (English and/or German).
+- **Voice recognition (default: Offline):** an offline keyword spotter (Vosk) listens continuously on the raw microphone. It only has to choose between "start", "stop" and a few distractor words, which makes it reliable from several metres away. On first launch it downloads a voice model once (about 41 MB for English, 46 MB for German), so you need internet that first time.
+- **Mic sensitivity** (Settings → Voice & audio): sets the microphone gain, from 1× to 10×. Use the live level meter in Settings, which mutes commands while it's open. Speak from where you hang: the bar should turn green. Raise the sensitivity if it doesn't. Lower it if noise triggers commands.
+- **Google fallback:** you can choose the Android/Google recognizer in Settings instead. The app also switches to it automatically if the offline model can't be loaded. It needs you to be closer, briefly stops listening between phrases, and may play a "ding" on each restart.
 - **Echo guard:** the app ignores “start”/“stop” while its own voice is saying one of those words, so the speaker can't trigger itself.
 
 ## Code layout
@@ -33,7 +34,8 @@ On first launch, allow microphone access.
 | File | Purpose |
 |---|---|
 | `lib/controllers/hang_controller.dart` | Timer state machine: lead-in, hints, countdown, result, history |
-| `lib/services/voice_commands.dart` | Continuous speech recognition loop → start/stop commands |
+| `lib/services/voice/` | Voice command engines (offline Vosk + Google fallback), echo guard, de-duplication |
+| `android/app/src/main/kotlin/.../KeywordSpotter.kt` | Native offline keyword spotting: mic + gain + Vosk grammar, model download |
 | `lib/services/announcer.dart` | Text-to-speech (flush mode so countdown numbers are on time) |
 | `lib/services/phrases.dart` | All spoken text (EN/DE) + command words |
 | `lib/models/settings.dart` | Settings, hint schedule, history record |
